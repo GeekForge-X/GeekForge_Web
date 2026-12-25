@@ -1,0 +1,22 @@
+// Node 环境的类型检查配置，适用于 Vite 和 ESLint 的配置脚本。
+{
+  "extends": "@tsconfig/node24/tsconfig.json",
+  "include": ["vite.config.ts", "eslint.config.ts"],
+  "compilerOptions": {
+    // 保留模块语法，按打包工具的规则解析导入路径。
+    // 允许配置脚本使用带 .ts 后缀的导入。
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+
+    // 只自动引入 Node 的全局类型。
+    "types": ["node"],
+
+    // 仅检查类型，不输出 JavaScript。
+    "noEmit": true,
+
+    // 保存工具脚本的增量类型检查信息。
+    // 与浏览器应用使用不同的缓存文件。
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo"
+  }
+}

@@ -1,0 +1,6 @@
+# 后端直接依赖及固定版本。依次提供 HTTP 与 WebSocket 路由、ASGI 服务、WebSocket 协议支持。
+fastapi==0.162.5
+uvicorn==0.54.0
+websockets==16.1.1
+# Linux 系统监控只读采样。
+psutil==7.2.2

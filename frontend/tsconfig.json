@@ -1,0 +1,12 @@
+// vue-tsc 构建检查入口。分别引用 Node 工具配置和浏览器应用配置。
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.node.json"
+    },
+    {
+      "path": "./tsconfig.app.json"
+    }
+  ]
+}
