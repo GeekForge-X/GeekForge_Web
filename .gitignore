@@ -1,7 +1,8 @@
-# 忽略本地依赖、构建结果、虚拟环境和工具缓存，保留项目源码与配置。
-# npm 依赖及构建产物
+# 保留正式网页，排除开发依赖、源码映射与构建缓存
 node_modules/
-/frontend/dist/
+/frontend/dist/**/*.map
+/frontend/dist/.vite/
+/frontend/dist/.cache/
 
 # Python 虚拟环境、字节码及缓存
 .venv/

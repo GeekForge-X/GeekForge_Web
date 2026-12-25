@@ -56,12 +56,13 @@ fi
 if ! "$web/.venv/bin/python" -c 'import fastapi, uvicorn, psutil, websockets' 2>/dev/null; then
     "$web/.venv/bin/pip" install -r backend/requirements.txt
 fi
-# 新板优先复用预装的 Client 源码，仅复制到 Web 虚拟环境，不修改 Host。
-if ! "$web/.venv/bin/python" -c 'import gf_client' 2>/dev/null; then
-    test -f "$HOME/GeekForge/gf_client/__init__.py"
-    packages=$("$web/.venv/bin/python" -c 'import site; print(site.getsitepackages()[0])')
-    test ! -e "$packages/gf_client"
-    cp -r "$HOME/GeekForge/gf_client" "$packages/"
+# 从 Web 目标目录的相邻 Bridge 工程安装客户端。
+client="$(dirname "$web")/GeekForge_Bridge/gf_client"
+if [[ -f "$client/pyproject.toml" ]]; then
+    "$web/.venv/bin/python" -m pip install --force-reinstall --no-deps "$client"
+elif ! "$web/.venv/bin/python" -c 'from gf_client import GeekForgeClient' 2>/dev/null; then
+    echo "请先将 GeekForge_Bridge 放在 $web 的同级目录。" >&2
+    exit 1
 fi
 "$web/.venv/bin/python" -c 'import gf_client, fastapi, uvicorn, psutil, websockets'
 # ==================== 备份与恢复 ====================
