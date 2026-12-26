@@ -189,7 +189,7 @@ class ChassisTestCases(unittest.TestCase):
         self.device.handle_message("home_pose", {}, 1.11)
         self.device.handle_message("gamepad", dict(neutral, gimbal_pan=1), 1.12)
         self.frame(1.15)
-        self.assertEqual(self.client.set_target.call_args.args[0], {"pan_target_angle": 90 - 33.3 * .05})
+        self.assertEqual(self.client.set_target.call_args.args[0], {"pan_target_angle": 90 + 33.3 * .05})
 
     # 任一轴缺测或回中角越界都不提交另一轴。
     def test_home_limits(self):

@@ -178,11 +178,11 @@ def motor_targets(chassis, wheel_rpm, motor_max_rpm):
     return targets
 
 
-# 每次以本帧软件输出角为起点，按 Hub 速度（度/秒）推进一个采集周期，水平轴向右减角。
+# 每次以本帧软件输出角为起点，按 Hub 速度（度/秒）推进一个采集周期，水平轴向右增角。
 def servo_targets(axes, spec, feedback, interval_seconds):
     targets = {}
     for axis, stick_input, target_field in (
-        ("pan", -axes.gimbal_pan, "pan_target_angle"),
+        ("pan", axes.gimbal_pan, "pan_target_angle"),
         ("tilt", axes.gimbal_tilt, "pitch_target_angle"),
     ):
         output_deg = feedback[f"gimbal_{axis}_deg"]

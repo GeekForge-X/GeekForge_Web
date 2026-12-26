@@ -78,7 +78,7 @@ export const useDashboard = defineStore('dashboard', () => {
   // V23 安装参考与回中角分开。刻度端点和软件输出共用同一换算，SVG 只处理投影。
   function estimateAngle(axis: 'pan' | 'tilt', outputDeg: number) {
     const settings = config.value!.device
-    if (axis === 'pan') return (settings.pan_reference_deg - outputDeg) * settings.gear_ratio
+    if (axis === 'pan') return (outputDeg - settings.pan_reference_deg) * settings.gear_ratio
     return outputDeg - settings.tilt_reference_deg
   }
   const relativeGimbalAngles = computed(() => {
