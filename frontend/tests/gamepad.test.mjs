@@ -111,6 +111,7 @@ function simulateGamepadSession(t) {
     gamepad,
     localGamepad,
     sentMessages,
+    resetForLock: stop.resetForLock,
     button,
     sampleGamepad,
     send,
@@ -120,6 +121,32 @@ function simulateGamepadSession(t) {
 }
 
 // ==================== 采集与发送 ====================
+test('两次采样间上锁再解锁，清除旧帧并等待摇杆、扳机和所有按键释放', (t) => {
+  const { gamepad, button, sampleGamepad, send, sentMessages, resetForLock } = simulateGamepadSession(t)
+  button('laser', 1)
+  button('launcher', 1)
+  gamepad.axes[AXIS.rightX] = 1
+  sampleGamepad()
+  resetForLock()
+  send()
+  sampleGamepad()
+  send()
+  button('laser', 0)
+  button('launcher', 0)
+  gamepad.axes[AXIS.rightX] = 0
+  gamepad.buttons[BUTTON.A] = { pressed: true, value: 1 }
+  sampleGamepad()
+  send()
+  assert.equal(sentMessages.length, 0)
+  gamepad.buttons[BUTTON.A] = { pressed: false, value: 0 }
+  sampleGamepad()
+  send()
+  assert.equal(sentMessages.length, 1)
+  assert.equal(sentMessages[0].data.gimbal_pan, 0)
+  assert.equal(sentMessages[0].data.launcher_enable, false)
+  assert.equal(sentMessages[0].data.laser_enable, false)
+})
+
 test('默认映射提示、摇杆死区迟滞和双轴方向', (t) => {
   const { gamepad, localGamepad, sampleGamepad, send, sentMessages } = simulateGamepadSession(t)
   assert.ok(mappingHint.includes(driveModeHint))

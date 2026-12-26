@@ -1,7 +1,7 @@
 // 首页的 Pinia 仓库。组件通过 useDashboard() 读取本地输入和后端反馈，通过 sendCommand 或 saveDriveSettings 提交意图。
 // 浏览器刷新会重建此仓库，后端重启仅从 INI 恢复驾驶参数，其他运行状态由新快照覆盖。
 import { defineStore } from 'pinia'
-import { computed, reactive, ref, shallowRef } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import type {
   ServerMessage,
   ConfigResponse,
@@ -94,6 +94,43 @@ export const useDashboard = defineStore('dashboard', () => {
     if (!deviceOnline.value || !config.value) return false
     return deviceState.value.test_ready === true
   })
+  const locked = ref(true)
+  const controlsEnabled = computed(() => controlReady.value && !locked.value)
+  let polling: ReturnType<typeof startGamepadPolling> | undefined
+  let stopTimer = 0
+
+  // release 撤销摇杆、回中及本连接的持续输出，照明需要分路归零。
+  function lockControls() {
+    locked.value = true
+    polling?.resetForLock()
+    stickLabel.value = ''
+    clearTimeout(stopTimer)
+    stopTimer = 0
+    if (deviceOnline.value) transmit('release')
+    if (!controlReady.value) return
+    for (const channel of ['led', 'ir']) transmit('light_control', { channel, brightness: 0 })
+    const previous = deviceState.value
+    stopTimer = window.setTimeout(() => {
+      stopTimer = 0
+      const state = deviceState.value
+      if (
+        state === previous || !state.test_ready || state.led !== 0 || state.ir !== 0 ||
+        state.laser_enable !== false || state.launcher_enable !== false ||
+        !state.motor_rpm.length || state.motor_rpm.some((rpm) => rpm !== 0)
+      ) showError('网页已锁定，未确认设备停止或外设关闭，请检查反馈')
+    }, 1000)
+  }
+
+  // 仅由安全锁按钮解除。断线或反馈失效后不恢复旧控制。
+  function toggleLock() {
+    if (!locked.value) lockControls()
+    else if (controlReady.value) {
+      clearTimeout(stopTimer)
+      stopTimer = 0
+      locked.value = false
+    }
+  }
+
   const feedbackLabel = computed(() => {
     if (!deviceOnline.value) return '设备通道离线'
     const state = deviceState.value.feedback_state
@@ -156,6 +193,11 @@ export const useDashboard = defineStore('dashboard', () => {
   // ==================== 页面生命周期与操作 ====================
   // HomeView 挂载后调用一次。并行发起配置请求和连接，再启动手柄采集，返回卸载清理函数。
   function startDashboard() {
+    locked.value = true
+    const stopWatching = watch(controlReady, (ready) => {
+      if (!ready && (!locked.value || stopTimer)) showError('控制连接或反馈异常，网页已锁定，停止未确认')
+      lockControls()
+    }, { flush: 'sync' })
     const configRequest = new AbortController()
     fetch('/api/config', { signal: configRequest.signal })
       .then(async (response) => {
@@ -190,9 +232,9 @@ export const useDashboard = defineStore('dashboard', () => {
       },
     )
     // 反馈失效时只显示输入，不缓存旧事件。
-    const stopGamepadPolling = startGamepadPolling(
+    polling = startGamepadPolling(
       localGamepad,
-      () => controlReady.value,
+      () => controlsEnabled.value,
       (type, data) => {
         if (type === 'release') {
           stickLabel.value = ''
@@ -208,7 +250,11 @@ export const useDashboard = defineStore('dashboard', () => {
     // 中止尚未结束的 GET，先停止手柄再关通道，最后清理错误提示计时器。
     return () => {
       configRequest.abort()
-      stopGamepadPolling()
+      stopWatching()
+      if (!locked.value) lockControls()
+      clearTimeout(stopTimer)
+      polling?.()
+      polling = undefined
       deviceSocket?.close()
       systemSocket?.close()
       clearTimeout(outputTimer)
@@ -220,6 +266,11 @@ export const useDashboard = defineStore('dashboard', () => {
     type: 'home_pose' | 'gamepad' | 'light_control' | 'release',
     data: object = {},
   ) {
+    if (!controlsEnabled.value && type !== 'release') return false
+    return transmit(type, data)
+  }
+  // 锁定期间仅内部停止请求可使用底层发送入口。
+  function transmit(type: string, data: object = {}) {
     if (deviceSocket?.send(type, data)) return true
     showError(type + ' 未发送，连接不可用或发送缓冲已满')
     return false
@@ -252,6 +303,9 @@ export const useDashboard = defineStore('dashboard', () => {
     stickLabel,
     estimateAngle,
     controlReady,
+    controlsEnabled,
+    locked,
+    toggleLock,
     feedbackLabel,
     motionDisplay,
     error,

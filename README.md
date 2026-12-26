@@ -32,6 +32,28 @@ GF_CLIENT_DIR="$HOME/GeekForge_Bridge/gf_client" ./install.sh
 
 ## 启动服务
 
+### 一键启动（首次部署完成后）
+
+推荐将 `GeekForge_Web/`、`GeekForge_Bridge/`、`GeekForge_Media/` 和 `ZLMediaKit/` 放在同一父目录。请先完成上面的安装，并准备好相邻的 `ZLMediaKit/MediaServer` 和 `config.ini`，核对下方音视频配置。脚本使用 Ubuntu 22.04 的 Bash、`ss`、`pgrep` 和 Web 的 `.venv/bin/python`，不会自动安装依赖或构建网页。
+
+**本次安全锁和 HUD 更新需要重新构建网页**。仓库中的预编译页面可能早于源码。可在有兼容 Node.js 和 npm 的开发机上进入 Web 工程执行以下命令，将生成的完整 `frontend/dist/` 同步到板端同一位置。仅使用已有静态资源的板端无需 Node.js。
+
+```bash
+cd frontend
+npm ci
+npm run build
+cd ..
+```
+
+若已配置 systemd，先用 `systemctl is-active geekforge-zlm geekforge-web` 检查状态，避免重复启动。常规启动只需执行以下命令。若执行权限丢失，在工程目录运行 `chmod +x start.sh`。
+
+```bash
+cd ~/GeekForge_Web
+./start.sh
+```
+
+脚本先在 ZLMediaKit 目录启动 MediaServer（日志目录为 `web-log`），再启动单进程 FastAPI。两者共用当前终端，启动成功后访问 `http://开发板IP:8000/`。遇到端口占用时用 `ss -lntp` 检查 8000 和 `backend/config/media.ini` 中的 ZLM HTTP、RTSP 端口，确认与 ZLM 配置一致。已有实例或仅使用设备页面时，按以下分步方式启动所需程序。
+
 ### 1. 使用音视频时，先启动 ZLMediaKit
 
 如仅使用设备和系统页面，可跳至第 2 步。按 [GeekForge Media](https://github.com/GeekForge-X/GeekForge_Media) 说明获取源码并构建程序。核对 `backend/config/media.ini` 的 `executable`、摄像头、音频设备、模型和标签绝对路径，以及 ZLM 的 `config_path`、API 地址和 RTSP 端口。示例安装目录为 `$HOME/GeekForge_Media`，换账户或目录时要相应调整。
@@ -74,13 +96,13 @@ hostname -I
 python3 -c 'from urllib.request import urlopen; print(urlopen("http://127.0.0.1:8000/api/health").read().decode())'
 ```
 
-打开 `http://开发板IP:8000/`。健康接口返回 `ok` 表示后端已启动。Web 与 App 共用单客户端连接，先退出其他控制端。初次连接保持锁定，先查看状态。
+打开 `http://开发板IP:8000/`。健康接口返回 `ok` 表示后端已启动。Web 与 App 共用单客户端连接，先退出其他控制端。网页首次进入、刷新或设备通道重连后默认锁定。点击“姿态回中”旁的锁图标解锁，摇杆回中并松开按键后才能重新操控。上锁会释放本页控制并请求关闭照明、LASER 和 Launcher，不影响音视频及监控。图标仅表示网页输入状态，请查看设备反馈和错误提示，断线时无法保证停止请求送达。
 
 局域网 HTTP 可用于普通访问，传输未加密。麦克风对讲需要浏览器信任的 HTTPS 和麦克风权限，部分浏览器也限制 HTTP 下的手柄访问。如已有 HTTPS 反向代理，将根路径代理到 8000，并允许 `/ws/device`、`/ws/system` 的 WebSocket 升级。已有配套 nginx 部署可按证书和监听配置访问 HTTPS 443 或 8443。`./install.sh` 不配置 HTTPS。
 
 ## 停止与更新
 
-先在页面停止音视频并断开连接。在运行 Uvicorn 的终端按 Ctrl+C。若手动启动了 MediaServer 且没有其他用户使用，再在相应终端按 Ctrl+C。系统服务用 systemd 单独管理。
+先在页面停止音视频并断开连接。一键启动时在当前终端按 Ctrl+C，脚本只清理本次启动的两个进程。`gf-agent` 独立运行，不受脚本管理。分步启动时，在运行 Uvicorn 的终端按 Ctrl+C。若手动启动了 MediaServer 且没有其他用户使用，再在相应终端按 Ctrl+C。系统服务用 systemd 单独管理。
 
 更新前保留 `backend/config/` 下的本机配置。若 Git 提示本地修改冲突，先备份并合并，避免覆盖设备参数。
 

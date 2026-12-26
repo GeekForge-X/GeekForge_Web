@@ -9,6 +9,12 @@ import WheelDialog from './WheelDialog.vue'
 
 // ==================== 设备反馈与模型绘制 ====================
 const store = useDashboard()
+// 锁图标只说明网页输入状态，实际输出仍看设备反馈。
+const lockHint = computed(() => {
+  if (!store.locked) return '网页已解锁，点击锁定并请求停止'
+  if (!store.controlReady) return '网页已锁定，等待设备就绪'
+  return '网页已锁定，点击解锁。手柄需先回中并松开按键'
+})
 // 底盘来自只读配置。svg 是绘制容器，settingsDialog 指向公开 open 方法的轮组弹窗。
 const props = defineProps<{ config: ConfigSnapshot }>()
 const svg = ref<SVGSVGElement>(),
@@ -143,15 +149,34 @@ onBeforeUnmount(() => {
         </span>
       </div>
     </div>
-    <button
-      id="homePose"
-      @click="requestGimbalHome"
-      :disabled="!store.relativeGimbalAngles || !store.controlReady"
-      title="双轴回到逻辑水平姿态"
-      type="button"
-    >
-      <svg class="ic" aria-hidden="true"><use href="#recenter" /></svg
-      ><span id="homeText" aria-live="polite">姿态回中</span></button
-    ><WheelDialog ref="settingsDialog" :config="config" />
+    <div class="pose-actions">
+      <button
+        id="homePose"
+        @click="requestGimbalHome"
+        :disabled="!store.relativeGimbalAngles || !store.controlsEnabled"
+        title="双轴回到逻辑水平姿态"
+        type="button"
+      >
+        <svg class="ic" aria-hidden="true"><use href="#recenter" /></svg>
+        <span id="homeText" aria-live="polite">姿态回中</span>
+      </button>
+      <button
+        id="safetyLock"
+        type="button"
+        aria-label="网页安全锁"
+        :aria-pressed="store.locked"
+        :disabled="store.locked && !store.controlReady"
+        :title="lockHint"
+        @click="store.toggleLock"
+      >
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="10" width="16" height="12" rx="2" />
+          <path v-if="store.locked" d="M7 10V7a5 5 0 0 1 10 0v3" />
+          <path v-else d="M7 10V7a5 5 0 0 1 10 0" />
+          <path d="M12 15v2" />
+        </svg>
+      </button>
+    </div>
+    <WheelDialog ref="settingsDialog" :config="config" />
   </section>
 </template>

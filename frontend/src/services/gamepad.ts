@@ -209,6 +209,7 @@ export function startGamepadPolling(
   send: (type: string, data?: GamepadInput) => boolean,
 ) {
   let lastSampleMs = 0
+  let waitForAllButtons = false
   let gamepadKey = '',
     accessDenied = false,
     previousButtons: boolean[] | undefined
@@ -232,6 +233,11 @@ export function startGamepadPolling(
   // 释放已有控制并清除未发事件。若无法送达，后端另有超时处理。
   function releaseControl() {
     if (hasSentInput) send('release')
+    clearInput()
+  }
+
+  // 网页上锁时同步清空采样和开关，下一次采集重新检查中立状态。
+  function clearInput() {
     hasSentInput = chassisStickActive = false
     localGamepad.gimbalStickActive = false
     inputReaders = pendingInput = undefined
@@ -323,6 +329,8 @@ export function startGamepadPolling(
     localGamepad.gimbalStickActive = !!(gimbalPan || gimbalTilt)
     if (!inputReaders) {
       if (chassisStickActive || localGamepad.gimbalStickActive || !mappedButtonsReleased(buttons)) return
+      if (waitForAllButtons && buttons.some((button) => button.pressed || buttonPressure(button) > PAD_CONFIG.releaseAt)) return
+      waitForAllButtons = false
       inputReaders = createInputReaders()
     }
 
@@ -366,7 +374,7 @@ export function startGamepadPolling(
   document.addEventListener('visibilitychange', releaseControl)
   sampleGamepad()
   // 先尝试通知后端释放控制，再清理定时器和页面监听器。
-  return () => {
+  function stopPolling() {
     resetGamepad()
     clearInterval(sampleTimerId)
     clearInterval(sendTimerId)
@@ -375,4 +383,10 @@ export function startGamepadPolling(
     window.removeEventListener('gamepaddisconnected', resetGamepad)
     document.removeEventListener('visibilitychange', releaseControl)
   }
+  // 网页安全锁解除后，未映射的按键也必须先释放。
+  function resetForLock() {
+    clearInput()
+    waitForAllButtons = true
+  }
+  return Object.assign(stopPolling, { resetForLock })
 }

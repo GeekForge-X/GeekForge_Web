@@ -158,14 +158,6 @@ async function toggleFullscreen() {
           </div>
           <!-- 两轴反馈有效时绘制刻度。 -->
           <div class="hud" id="hud" :hidden="!showHud">
-            <svg
-              class="camera-guide"
-              viewBox="0 0 1600 900"
-              preserveAspectRatio="xMidYMid meet"
-              aria-hidden="true"
-            >
-              <path d="M762 430v-18h18M820 412h18v18M762 470v18h18M820 488h18v-18" />
-            </svg>
             <template v-if="store.relativeGimbalAngles"
               ><AngleScale axis="pan" /><AngleScale axis="tilt"
             /></template>

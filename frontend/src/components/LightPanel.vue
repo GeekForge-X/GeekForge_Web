@@ -58,7 +58,7 @@ function sliderColors(currentChannel: string, value: number) {
         min="0"
         max="100"
         :value="store.deviceState[channel] ?? 0"
-        :disabled="!store.controlReady"
+        :disabled="!store.controlsEnabled"
         @input="setBrightness(channel, $event)"
       />
       <output :id="channel + 'Val'">
